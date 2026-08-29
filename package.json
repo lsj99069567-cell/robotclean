@@ -1,0 +1,21 @@
+{
+  "name": "smart-dock-jit-dashboard",
+  "version": "1.0.0",
+  "description": "아두이노 기반 JIT 충전 및 능동형 공기청정 스마트 도크 웹 대시보드",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx serve . -p 3000",
+    "start": "npx serve . -p 3000"
+  },
+  "keywords": [
+    "arduino",
+    "robot-vacuum",
+    "jit-charging",
+    "air-purifier",
+    "smart-dock",
+    "tailwind-css",
+    "dashboard"
+  ],
+  "author": "",
+  "license": "MIT"
+}

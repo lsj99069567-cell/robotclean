@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JIT Smart Dock Controller | 지능형 충전 & 능동 공기청정 대시보드</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#10b981',
+              600: '#059669',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- Main Wrapper -->
+  <div class="relative min-h-screen flex flex-col justify-between overflow-x-hidden">
+    
+    <!-- Background Ambient Glows -->
+    <div class="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-sky-600/10 blur-[130px] pointer-events-none"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-emerald-600/10 blur-[130px] pointer-events-none"></div>
+    <div class="fixed top-[40%] left-[30%] w-[400px] h-[400px] rounded-full bg-amber-500/5 blur-[120px] pointer-events-none"></div>
+
+    <!-- Header Navigation -->
+    <header class="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        
+        <!-- Logo & Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-emerald-400 p-0.5 shadow-lg shadow-sky-500/20">
+            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+              <i data-lucide="cpu" class="w-5 h-5 text-sky-400"></i>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+                JIT Smart Dock
+              </h1>
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                Arduino IoT
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">지능형 JIT 배터리 수명 관리 & 능동 공기청정 도크</p>
+          </div>
+        </div>
+
+        <!-- Right Header Status Items -->
+        <div class="flex items-center gap-3 sm:gap-4">
+          <!-- Dock Status Indicator -->
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span class="text-slate-300 font-medium hidden sm:inline">도크 정상 연결됨</span>
+            <span class="text-slate-500 text-[10px]">•</span>
+            <span class="text-slate-400 font-mono text-[11px]" id="lastSyncTimeText">동기화 중</span>
+          </div>
+
+          <!-- Hardware Config Modal Trigger -->
+          <button id="openHardwareModalBtn" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-colors" title="아두이노 하드웨어 연동 설정">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full flex-1 space-y-6">
+      
+      <!-- Top Grid: Current Battery Gauge & Air Purifier Control -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 1. [좌측 Hero] 현재 배터리 잔량 및 25% 방어 상태 카드 -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between glass-card-hover">
+          <!-- Card Header -->
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <i data-lucide="battery-charging" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold text-slate-300">현재 배터리 잔량</h2>
+                <p class="text-xs text-slate-500">스마트 도킹 스테이션 모니터링</p>
+              </div>
+            </div>
+            <div id="batteryChargeStatusBadge" class="text-xs font-medium text-slate-400 bg-slate-800/60 px-2.5 py-1 rounded-md border border-slate-700/50">
+              스마트 도크 대기 중
+            </div>
+          </div>
+
+          <!-- Circular Battery Gauge Display -->
+          <div class="my-4 flex flex-col items-center justify-center">
+            <div id="batteryGaugeGlowContainer" class="relative flex items-center justify-center glow-battery-healthy">
+              
+              <!-- SVG Circular Ring -->
+              <svg class="w-52 h-52 sm:w-56 sm:h-56 transform -rotate-90">
+                <!-- Background Ring -->
+                <circle
+                  cx="50%"
+                  cy="50%"
+                  r="76"
+                  stroke="currentColor"
+                  stroke-width="12"
+                  class="text-slate-800/80"
+                  fill="transparent"
+                />
+                <!-- Progress Ring -->
+                <circle
+                  id="batteryProgressCircle"
+                  cx="50%"
+                  cy="50%"
+                  r="76"
+                  stroke="#10b981"
+                  stroke-width="12"
+                  stroke-linecap="round"
+                  class="progress-ring__circle"
+                  fill="transparent"
+                />
+              </svg>
+
+              <!-- Center Gauge Value & Info -->
+              <div class="absolute flex flex-col items-center justify-center text-center">
+                <div class="flex items-baseline">
+                  <span id="batteryPercentText" class="text-5xl sm:text-6xl font-black tracking-tight text-white font-mono">42</span>
+                  <span class="text-xl sm:text-2xl font-bold text-slate-400 ml-1">%</span>
+                </div>
+                <span id="batteryTimeEstimate" class="text-xs font-medium text-slate-400 mt-1">약 88분 청소 가능</span>
+              </div>
+            </div>
+
+            <!-- 25% Minimum Defense Status Badge (Core Logic 1) -->
+            <div class="mt-5 text-center">
+              <div id="batteryDefenseBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>🛡️ 최소 25% 잔량 방어 로직 정상</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1.5">
+                배터리 과방전 수명 저하 방지를 위해 평상시 <strong class="text-slate-400">최소 25% 잔량</strong>을 자동 사수합니다.
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 2. [우측 Top] 능동형 공기청정기 제어 스위치 & 환경 모니터링 카드 -->
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col justify-between glass-card-hover relative overflow-hidden">
+          
+          <!-- Card Header & Switch Toggle -->
+          <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+            <div class="flex items-center gap-3">
+              <div class="p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                <i data-lucide="wind" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-slate-200">능동형 공기청정 스마트 도크</h2>
+                <p class="text-xs text-slate-400">도킹 중 실시간 미세먼지 정화 & 헤파 필터링</p>
+              </div>
+            </div>
+
+            <!-- ON/OFF Switch Control (Feature 5) -->
+            <div class="flex items-center gap-3">
+              <div class="text-right">
+                <span id="airPurifierStateText" class="font-bold text-sky-400 text-base sm:text-lg block">작동 중 (ON)</span>
+                <span id="airPurifierStateSubText" class="text-[11px] text-slate-400">능동 정화 모드</span>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="airPurifierToggle" class="sr-only switch-checkbox" checked />
+                <div class="w-14 h-8 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-sky-500 switch-label shadow-inner">
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Air Quality Telemetry & Fan Animation -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 my-5 items-center">
+            
+            <!-- Left: Fan Animation & Air Particle Visualizer -->
+            <div class="sm:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-slate-900/80 border border-slate-800/80 relative">
+              <div class="relative w-20 h-20 flex items-center justify-center">
+                <!-- Rotating Fan Icon -->
+                <i id="airPurifierFanIcon" data-lucide="fan" class="w-12 h-12 text-sky-400 fan-spinning-mid"></i>
+                <div class="absolute inset-0 rounded-full border-2 border-sky-400/20 border-t-sky-400 animate-spin"></div>
+              </div>
+              <div class="mt-3 flex items-center gap-1 text-xs text-sky-300">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                <span>에어 플로우 순환 중</span>
+              </div>
+            </div>
+
+            <!-- Right: Sensor Metrics (PM2.5, PM10, AQI) -->
+            <div class="sm:col-span-8 grid grid-cols-2 gap-3">
+              
+              <!-- PM 2.5 Box -->
+              <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                  <span>초미세먼지 (PM2.5)</span>
+                  <span class="text-[10px] text-slate-500">㎍/㎥</span>
+                </div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="airPm25Value" class="text-3xl font-black font-mono text-slate-100">14</span>
+                  <span class="text-xs font-semibold text-emerald-400">좋음</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
+                  <div class="bg-emerald-400 h-1.5 rounded-full" style="width: 28%"></div>
+                </div>
+              </div>
+
+              <!-- PM 10 Box -->
+              <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                  <span>미세먼지 (PM10)</span>
+                  <span class="text-[10px] text-slate-500">㎍/㎥</span>
+                </div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="airPm10Value" class="text-3xl font-black font-mono text-slate-100">28</span>
+                  <span class="text-xs font-semibold text-emerald-400">좋음</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
+                  <div class="bg-emerald-400 h-1.5 rounded-full" style="width: 35%"></div>
+                </div>
+              </div>
+
+              <!-- AQI & Filter Health -->
+              <div class="col-span-2 p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-400">종합 공기질 지수:</span>
+                  <span id="airAqiGradeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    좋음 (Clean)
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 text-slate-400">
+                  <span>필터 잔여:</span>
+                  <span class="font-bold text-slate-200">88%</span>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- Air Purifier Mode Info Bar -->
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-sky-400"></i>
+              <span>능동형 스마트 헤파 필터링 가동</span>
+            </span>
+            <span class="text-[11px] text-slate-500">원터치 수동 ON/OFF 제어</span>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Middle Grid: JIT Smart Reservation & Immediate Boost Override -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 3. [좌측] 청소 예약 시간 설정 & JIT 알고리즘 안내 카드 (Feature 1) -->
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-6 glass-card-hover flex flex-col justify-between">
+          
+          <div>
+            <!-- Card Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                  <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-slate-100">청소 예약 & JIT 맞춤 충전</h2>
+                  <p class="text-xs text-slate-400">출발 1시간 전 완벽히 맞춰 충전하는 고효율 수명 연장 기술</p>
+                </div>
+              </div>
+              <span class="text-xs px-2.5 py-1 rounded-md bg-sky-950 text-sky-400 border border-sky-800/60 font-mono">
+                현재 예약: <strong id="scheduledTimeBadge">14:00</strong>
+              </span>
+            </div>
+
+            <!-- Time Picker Form -->
+            <form id="scheduleForm" class="mt-4 space-y-4">
+              
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="flex-1 relative">
+                  <label for="scheduleTimeInput" class="block text-xs font-medium text-slate-400 mb-1">
+                    청소 시작 희망 시간 (시:분)
+                  </label>
+                  <div class="relative">
+                    <input
+                      type="time"
+                      id="scheduleTimeInput"
+                      value="14:00"
+                      class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-4 py-3 text-lg font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all shadow-inner"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:pt-5">
+                  <button
+                    type="submit"
+                    id="submitScheduleBtn"
+                    class="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-sky-500/25 transition-all active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                    <span>예약하기</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quick Time Preset Chips -->
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="text-xs text-slate-500">빠른 선택:</span>
+                <button type="button" data-time="09:00" class="quick-time-chip px-3 py-1 text-xs rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800">
+                  아침 09:00
+                </button>
+                <button type="button" data-time="14:00" class="quick-time-chip px-3 py-1 text-xs rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800">
+                  오후 14:00
+                </button>
+                <button type="button" data-time="18:30" class="quick-time-chip px-3 py-1 text-xs rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800">
+                  퇴근 18:30
+                </button>
+                <label class="flex items-center gap-1.5 ml-auto text-xs text-slate-400 cursor-pointer">
+                  <input type="checkbox" id="repeatDailyCheckbox" class="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0" checked />
+                  <span>매일 반복</span>
+                </label>
+              </div>
+
+            </form>
+
+            <!-- Dynamic Feedback Notification Banner (Requirement 1 Result) -->
+            <div id="jitNoticeBanner" class="mt-4 p-4 rounded-xl bg-gradient-to-r from-sky-950/70 to-slate-900/80 border border-sky-500/30 flex items-start gap-3 shadow-lg">
+              <div class="p-1.5 rounded-lg bg-sky-500/20 text-sky-400 mt-0.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div class="flex-1">
+                <h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider">JIT 스마트 충전 스케줄링</h4>
+                <p id="jitNoticeText" class="text-sm font-semibold text-slate-100 mt-0.5">
+                  청소 1시간 전에 AI 예측 패턴(EWMA) 기반 맞춤 충전이 완료됩니다.
+                </p>
+                <p class="text-[11px] text-slate-400 mt-1">
+                  고전압 완충 상태로 도크에 장시간 방치되는 것을 막아 배터리 셀 노화를 획기적으로 방지합니다.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- JIT Formula Visualization Box -->
+          <div class="mt-4 p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-xs gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-400">JIT 공식:</span>
+              <div id="jitCalcFormulaText" class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-slate-300">EWMA 패턴 분석치 (52%)</span>
+                <span class="text-sky-400 font-bold">+</span>
+                <span class="text-slate-300">안전 마진 (10%)</span>
+                <span class="text-sky-400 font-bold">=</span>
+                <span class="text-emerald-400 font-extrabold text-sm">62% 맞춤 충전</span>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-500">
+              충전 완료 목표: <span id="jitEndTimeDisplay" class="font-mono text-slate-300 font-bold">13:00</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 4. [우측] 즉시 충전 (오버라이드) 카드 (Feature 4) -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6 glass-card-hover flex flex-col justify-between relative overflow-hidden border border-amber-500/20">
+          
+          <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div>
+            <!-- Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  <i data-lucide="zap-fast" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-slate-100">즉시 충전 (Override)</h2>
+                  <p class="text-xs text-slate-400">JIT 로직 무시 & 100% 급속 완충</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                수동 제어
+              </span>
+            </div>
+
+            <!-- Description -->
+            <div class="my-4 space-y-2">
+              <p class="text-xs text-slate-300 leading-relaxed">
+                갑작스러운 청소나 장시간 외출로 <strong>지금 당장 100% 완충</strong>이 필요할 때 사용하는 오버라이드 기능입니다.
+              </p>
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800/80 space-y-1.5 text-xs text-slate-400">
+                <div class="flex items-center justify-between">
+                  <span>목표 충전량:</span>
+                  <span class="font-bold text-amber-400 font-mono">100% Max</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>충전 방식:</span>
+                  <span class="text-slate-200">급속 CC/CV 최대 충전</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Immediate Charge Action Button (Feature 4 Button) -->
+          <div class="mt-4">
+            <button
+              id="immediateChargeBtn"
+              type="button"
+              class="w-full py-4 px-4 rounded-xl font-bold transition-all shadow-lg flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 text-amber-300 border border-amber-500/40 hover:border-amber-400 active:scale-[0.98]"
+            >
+              <div class="flex items-center gap-2 text-base">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+                <span id="immediateChargeBtnText">⚡ 즉시 충전 (Immediate 100%)</span>
+              </div>
+              <span id="immediateChargeBtnSub" class="text-[11px] font-normal text-amber-400/80">
+                JIT 예약 무시하고 지금 100%까지 완충
+              </span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Bottom: 14 Days Battery Consumption Analytics Chart (Feature 2) -->
+      <div class="glass-panel rounded-2xl p-6 glass-card-hover">
+        
+        <!-- Header & Stats Summary -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 gap-4">
+          <div class="flex items-center gap-3">
+            <div class="p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+              <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-100">최근 14일간 배터리 소모량 분석</h2>
+              <p class="text-xs text-slate-400">지수가중이동평균(EWMA) 분석 데이터 기반 JIT 최적 충전치 학습 알고리즘</p>
+            </div>
+          </div>
+
+          <!-- Summary Metric Badges -->
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>
+              <span class="text-slate-400">EWMA 기준 소모:</span>
+              <strong id="stat14DayAverage" class="text-slate-100 font-mono text-sm">52%</strong>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>
+              <span class="text-slate-400">JIT 목표 충전 (+10%):</span>
+              <strong id="statJitTarget" class="text-emerald-400 font-mono text-sm">62%</strong>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 hidden md:flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+              <span>배터리 수명 연장 효과: <strong id="statBatteryLifeExtension">+38%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart Container -->
+        <div class="relative w-full h-72 sm:h-80 mt-4">
+          <canvas id="usageChartCanvas"></canvas>
+        </div>
+
+        <!-- Chart Legend / Tip -->
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+          <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded bg-sky-400/80 inline-block"></span> 일별 청소 배터리 소모량 (%)
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-4 h-0.5 bg-amber-400 border-b border-dashed border-amber-400 inline-block"></span> 지수가중이동평균(EWMA) 분석 기준선 (52%)
+            </span>
+          </div>
+          <div>
+            <span>💡 바를 터치/마우스 오버하면 청소 면적과 청소 시간을 확인할 수 있습니다.</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Quick Interactive Simulation Toolbar (Testing & Demo) -->
+      <div class="glass-panel-subtle rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+        <div class="flex items-center gap-2 text-slate-400">
+          <i data-lucide="sliders" class="w-4 h-4 text-sky-400"></i>
+          <span class="font-bold text-slate-200">실시간 배터리 방어 테스트 시뮬레이터:</span>
+          <span>슬라이더를 움직여 25% 이하 경고 및 방어 로직을 즉시 시험해 보세요.</span>
+        </div>
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <input
+            type="range"
+            id="testBatterySlider"
+            min="5"
+            max="100"
+            value="42"
+            class="w-full sm:w-48 accent-sky-400 cursor-pointer"
+          />
+          <span id="testBatteryValue" class="font-mono font-bold text-sm text-sky-400 min-w-[3rem] text-right">42%</span>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-6 mt-8 bg-slate-950/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-3">
+        <div>
+          <span>© 2026 JIT Smart Dock & Active Air Clean System. All rights reserved.</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span class="text-emerald-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Vercel Ready</span>
+          <span>•</span>
+          <span>Arduino ESP32 / Uno WiFi Bridge Compatible</span>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Hardware Settings & API Bridge Modal -->
+  <div id="hardwareModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl relative">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cpu" class="w-5 h-5 text-sky-400"></i>
+          <h3 class="font-bold text-base text-slate-100">아두이노 하드웨어 연동 설정</h3>
+        </div>
+        <button id="closeHardwareModalBtn" class="text-slate-400 hover:text-white transition-colors">
+          ✕
+        </button>
+      </div>
+
+      <form id="hardwareForm" class="mt-4 space-y-4 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">REST API 엔드포인트 URL (ESP32 / WiFi)</label>
+          <input
+            type="text"
+            id="hwEndpointInput"
+            value="http://192.168.0.50/api"
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-sky-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">시리얼 통신 보드레이트 (Baud Rate)</label>
+          <select id="hwBaudRateSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100">
+            <option value="115200" selected>115200 bps (권장)</option>
+            <option value="9600">9600 bps</option>
+            <option value="57600">57600 bps</option>
+          </select>
+        </div>
+
+        <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+          <p class="font-semibold text-slate-300">💡 JSON 데이터 통신 규격 (ESP32):</p>
+          <code class="block font-mono text-[10px] text-sky-300 bg-slate-950 p-2 rounded">
+            {"battery": 42, "docked": true, "air_on": true, "pm25": 14}
+          </code>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="submit" class="px-4 py-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-lg transition-colors">
+            설정 저장 및 동기화
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Main Dashboard Script (100% Standalone & Vercel Compatible) -->
+  <script src="js/app.js"></script>
+
+</body>
+</html>
