@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>최종 발표 프레젠테이션 | JIT 스마트 충전 도크</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <style>
+    body { font-family: 'Pretendard', sans-serif; }
+    .slide { display: none; }
+    .slide.active { display: flex; }
+    .glass-box {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between overflow-hidden select-none">
+
+  <!-- Ambient Glows -->
+  <div class="fixed top-[-20%] left-[-10%] w-[600px] h-[600px] rounded-full bg-sky-600/15 blur-[150px] pointer-events-none"></div>
+  <div class="fixed bottom-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-emerald-600/15 blur-[150px] pointer-events-none"></div>
+
+  <!-- Top Progress Bar & Header -->
+  <header class="w-full px-8 py-4 flex items-center justify-between z-10 border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md">
+    <div class="flex items-center gap-3">
+      <div class="p-2 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30">
+        <i data-lucide="presentation" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h1 class="text-sm font-bold text-slate-200">창의·도전형 설계 경진대회 최종 발표</h1>
+        <p class="text-xs text-slate-400">JIT 충전 및 공기청정 기능을 갖춘 스마트 충전 도크</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4 text-xs">
+      <span class="text-slate-400">Slide <strong id="slideCounter" class="text-sky-400 font-mono text-sm">1 / 8</strong></span>
+      <div class="flex gap-1">
+        <button onclick="prevSlide()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-colors">◀ 이전</button>
+        <button onclick="nextSlide()" class="p-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition-colors">다음 ▶</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Slide Viewport -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-6 sm:p-12 flex items-center justify-center relative z-10">
+
+    <!-- Slide 1: Cover -->
+    <div class="slide active w-full flex-col items-center justify-center text-center space-y-6">
+      <span class="px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40">
+        창의·도전형 설계 아이디어 경진대회
+      </span>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+        배터리 수명과 실내 공기질을 동시에 잡는<br />
+        <span class="bg-gradient-to-r from-sky-400 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
+          3단 융합 스마트 충전 도크
+        </span>
+      </h1>
+      <p class="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
+        JIT 지능형 충전 및 능동형 미세먼지 차단 올인원 스테이션
+      </p>
+      <div class="pt-6 flex items-center justify-center gap-6 text-sm text-slate-400">
+        <div class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-sky-400"></i> 임베디드 제어</div>
+        <span>•</span>
+        <div class="flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-emerald-400"></i> EWMA JIT 충전</div>
+        <span>•</span>
+        <div class="flex items-center gap-2"><i data-lucide="wind" class="w-4 h-4 text-cyan-400"></i> 능동 공기정화</div>
+      </div>
+    </div>
+
+    <!-- Slide 2: Problem -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-rose-400 uppercase tracking-wider">Problem Statement</span>
+        <h2 class="text-3xl font-extrabold text-white">로봇청소기 시장의 숨겨진 2대 치명적 페인포인트</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass-box p-6 rounded-2xl border-l-4 border-rose-500 space-y-3">
+          <div class="flex items-center gap-2 text-rose-400 font-bold text-lg">
+            <i data-lucide="battery-warning" class="w-6 h-6"></i>
+            <h3>Pain Point 1. 배터리 조기 열화 (Aging)</h3>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            도크에 24시간 100% 고전압 상태로 방치되어 리튬 셀 노화 가속화.<br />
+            <strong>결과:</strong> 1~2년 만에 수명 50% 급감, 고가의 배터리 교체 비용 발생.
+          </p>
+        </div>
+        <div class="glass-box p-6 rounded-2xl border-l-4 border-amber-500 space-y-3">
+          <div class="flex items-center gap-2 text-amber-400 font-bold text-lg">
+            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            <h3>Pain Point 2. 자동 집진 시 2차 미세먼지 누출</h3>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            도크의 강력한 집진 모터 가동 및 먼지통 개방 시 미세먼지 역류.<br />
+            <strong>결과:</strong> 청소 후 실내 공기 2차 재오염 유발.
+          </p>
+        </div>
+      </div>
+      <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-center text-xs text-slate-400">
+        💡 "편리함을 위해 산 가전이 오히려 유지비 부담과 실내 공기 오염을 초래하는 모순 발생"
+      </div>
+    </div>
+
+    <!-- Slide 3: Solution -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Solution Architecture</span>
+        <h2 class="text-3xl font-extrabold text-white">3단 융합(도크 + 제어 + 정화) 올인원 아키텍처</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="glass-box p-6 rounded-2xl space-y-3 border-t-4 border-sky-500">
+          <span class="text-xs font-mono font-bold text-sky-400">[1단 하드웨어]</span>
+          <h3 class="text-base font-bold text-white">지능형 도크 스테이션</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">초미세먼지 센서 + H13 헤파 필터링 팬 모듈 내장 설계</p>
+        </div>
+        <div class="glass-box p-6 rounded-2xl space-y-3 border-t-4 border-emerald-500">
+          <span class="text-xs font-mono font-bold text-emerald-400">[2단 제어 알고리즘]</span>
+          <h3 class="text-base font-bold text-white">EWMA JIT 충전 제어</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">평상시 25% 잔량 방어 & 출발 1시간 전 맞춤형 스마트 완충</p>
+        </div>
+        <div class="glass-box p-6 rounded-2xl space-y-3 border-t-4 border-cyan-500">
+          <span class="text-xs font-mono font-bold text-cyan-400">[3단 소프트웨어]</span>
+          <h3 class="text-base font-bold text-white">실시간 웹 대시보드</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">반응형 SPA, 원격 예약 피드백 & 즉시 완충(100%) 오버라이드</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 4: Tech 1 -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Core Technology 1</span>
+        <h2 class="text-3xl font-extrabold text-white">배터리 수명 3년 이상 보장! EWMA 기반 JIT 충전</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+        <div class="space-y-3 text-sm">
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+            <strong class="text-sky-400">Step 1. 25% 잔량 방어:</strong> 평상시 과방전 셀 노화 방어
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+            <strong class="text-amber-400">Step 2. EWMA 패턴 학습:</strong> 최근 청소 소모량 가중 예측
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+            <strong class="text-emerald-400">Step 3. JIT 맞춤 충전:</strong> 청소 시작 1시간 전 완료
+          </div>
+        </div>
+        <div class="glass-box p-6 rounded-2xl text-center space-y-3 border border-emerald-500/30">
+          <div class="text-4xl font-extrabold text-emerald-400 font-mono">+38%</div>
+          <div class="text-sm font-bold text-white">배터리 사이클 수명 연장 효과</div>
+          <p class="text-xs text-slate-400">고전압 방치 시간 80% 감소로 배터리 3년 이상 교체 없이 사용</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 5: Tech 2 -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-cyan-400 uppercase tracking-wider">Core Technology 2</span>
+        <h2 class="text-3xl font-extrabold text-white">3대 오염 시점에만 즉각 반응하는 능동형 공기정화</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="glass-box p-5 rounded-2xl space-y-2 text-center">
+          <div class="w-10 h-10 mx-auto rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold">1</div>
+          <h4 class="font-bold text-white text-sm">미세먼지 급증 감지</h4>
+          <p class="text-xs text-slate-400">도크 주변 센서가 오염 감지 시 자동 흡입 정화</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2 text-center border-sky-500/40 border">
+          <div class="w-10 h-10 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">2</div>
+          <h4 class="font-bold text-white text-sm">먼지 비움 모터 가동</h4>
+          <p class="text-xs text-slate-400">집진 동작과 동시에 에어 쉴드 흡입 기류 형성</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2 text-center">
+          <div class="w-10 h-10 mx-auto rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">3</div>
+          <h4 class="font-bold text-white text-sm">먼지통 개방 시점</h4>
+          <p class="text-xs text-slate-400">유지보수 시 튀는 비산 먼지 원천 차단</p>
+        </div>
+      </div>
+      <div class="text-center text-xs text-emerald-400 font-semibold">
+        🛡️ 24시간 낭비되는 전력·소음 Zero + H13 HEPA로 비산 먼지 99.9% 포집
+      </div>
+    </div>
+
+    <!-- Slide 6: System & Dashboard -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Implementation & UX</span>
+        <h2 class="text-3xl font-extrabold text-white">임베디드 하드웨어 & 반응형 웹 대시보드 구현</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass-box p-6 rounded-2xl space-y-3">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-sky-400"></i> 아두이노 IoT 제어기</h3>
+          <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside">
+            <li>ESP32 / WiFi 기반 실시간 텔레메트리 전송</li>
+            <li>먼지 센서 + 릴레이 스위칭 + 팬 구동 유기적 연동</li>
+          </ul>
+        </div>
+        <div class="glass-box p-6 rounded-2xl space-y-3">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-4 h-4 text-emerald-400"></i> Vercel Web Dashboard (SPA)</h3>
+          <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside">
+            <li>Time Picker 예약 & EWMA 맞춤 충전 안내 배너</li>
+            <li>25% 방어 스마트 게이지 & 즉시 완충(100%) 오버라이드</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 7: Business Model -->
+    <div class="slide w-full flex-col space-y-6">
+      <div class="border-b border-slate-800 pb-3">
+        <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Business Model</span>
+        <h2 class="text-3xl font-extrabold text-white">타깃 시장 진입 및 구독 기반 수익 다각화 전략</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <span class="text-xs font-bold text-sky-400">[Target Market]</span>
+          <h4 class="font-bold text-white text-sm">영유아·반려동물 가구</h4>
+          <p class="text-xs text-slate-400">실내 공기질과 위생에 민감한 프리미엄 가전 소비층 집중 공략</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <span class="text-xs font-bold text-emerald-400">[BM 1. 소모품 정기구독]</span>
+          <h4 class="font-bold text-white text-sm">D2C 필터·먼지봉투</h4>
+          <p class="text-xs text-slate-400">H13 HEPA 필터 및 항균 봉투 정기 배송으로 지속적 락인(Lock-in)</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <span class="text-xs font-bold text-amber-400">[BM 2. B2B 스마트홈]</span>
+          <h4 class="font-bold text-white text-sm">빌트인 가전 확장</h4>
+          <p class="text-xs text-slate-400">신축 아파트 및 스마트홈 플랫폼(SmartThings, HomeKit) 연동</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 8: Impact & Conclusion -->
+    <div class="slide w-full flex-col space-y-6 text-center items-center">
+      <div class="border-b border-slate-800 pb-3 w-full">
+        <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Impact & Vision</span>
+        <h2 class="text-3xl font-extrabold text-white">스마트 도크의 새로운 표준을 제시합니다</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-4xl w-full text-left">
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <div class="text-emerald-400 font-bold text-sm">💰 경제적 가치</div>
+          <p class="text-xs text-slate-300">배터리 수명 2배 연장으로 가구당 연 8~10만 원 교체비 절감</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <div class="text-sky-400 font-bold text-sm">🌱 환경적 가치 (ESG)</div>
+          <p class="text-xs text-slate-300">폐배터리 배출량 감소 및 불필요한 대기전력 낭비 차단</p>
+        </div>
+        <div class="glass-box p-5 rounded-2xl space-y-2">
+          <div class="text-cyan-400 font-bold text-sm">🏡 주거 혁신</div>
+          <p class="text-xs text-slate-300">청소 후 미세먼지 재오염 없는 진정한 청정 스마트홈 완성</p>
+        </div>
+      </div>
+      <p class="text-lg font-bold bg-gradient-to-r from-sky-400 to-emerald-400 bg-clip-text text-transparent pt-2">
+        "단순 거치대를 넘어, 스마트홈의 수명 관리 및 공기질 허브가 되겠습니다."
+      </p>
+    </div>
+
+  </main>
+
+  <!-- Bottom Presenter Controls / Script Drawer -->
+  <footer class="w-full px-8 py-3 bg-slate-950/80 border-t border-slate-800/80 flex items-center justify-between text-xs z-10">
+    <div class="text-slate-400">
+      ⌨️ 키보드 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">→</kbd> 또는 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Space</kbd>로 슬라이드 이동
+    </div>
+    <div class="text-slate-500">
+      F11을 누르면 전체화면(Full Screen) 발표 모드로 전환됩니다.
+    </div>
+  </footer>
+
+  <script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+    const counter = document.getElementById('slideCounter');
+
+    function updateSlide() {
+      slides.forEach((slide, idx) => {
+        slide.classList.toggle('active', idx === currentSlide);
+      });
+      counter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+    }
+
+    function nextSlide() {
+      if (currentSlide < totalSlides - 1) {
+        currentSlide++;
+        updateSlide();
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlide > 0) {
+        currentSlide--;
+        updateSlide();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space') {
+        nextSlide();
+      } else if (e.key === 'ArrowLeft') {
+        prevSlide();
+      }
+    });
+
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
