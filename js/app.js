@@ -9,7 +9,7 @@
   // ==========================================
   // 1. STATE STORE
   // ==========================================
-  const STORAGE_KEY = 'smart_dock_dashboard_v1';
+  const STORAGE_KEY = 'smart_dock_dashboard_v2';
 
   const initial14DaysData = [
     { day: '14일 전', date: '08/16', usedPercent: 48, cleanArea: 42, cleanDuration: 38 },
@@ -35,7 +35,7 @@
       lastSyncTime: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
       battery: {
         current: 42,
-        minDefenseLimit: 25,
+        minDefenseLimit: 30, // 최소 30% 잔량 방어 로직 기준치
         isCharging: false,
         chargeMode: 'standby',
         estimatedTimeRemaining: 88,
@@ -66,7 +66,8 @@
         aqi: 25,
         filterLife: 88
       },
-      history14Days: initial14DaysData,
+      history14Days: JSON.parse(JSON.stringify(initial14DaysData)),
+      simDayOffset: 0, // 시뮬레이션 경과 일수
       hardware: {
         endpoint: 'http://192.168.0.50/api',
         baudRate: 115200,
@@ -93,12 +94,19 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           this.state = { ...this.state, ...parsed };
+          this.state.battery.minDefenseLimit = 30;
         }
       } catch (e) {}
     },
     setBatteryCurrent(percent) {
       this.state.battery.current = Math.max(0, Math.min(100, Math.round(percent)));
       this.state.battery.estimatedTimeRemaining = Math.round(this.state.battery.current * 2.1);
+      
+      const slider = document.getElementById('testBatterySlider');
+      const sliderVal = document.getElementById('testBatteryValue');
+      if (slider) slider.value = this.state.battery.current;
+      if (sliderVal) sliderVal.textContent = `${this.state.battery.current}%`;
+
       this.notify('battery');
     },
     setChargeMode(mode, isCharging = true) {
@@ -132,6 +140,94 @@
         this.state.battery.isCharging = true;
       }
       this.notify('immediateCharge');
+    },
+
+    // [하루 넘기기 (Day+1)] 시뮬레이션 메서드
+    simulateDayPassed() {
+      const history = this.state.history14Days;
+      if (!history || history.length === 0) return null;
+
+      this.state.simDayOffset = (this.state.simDayOffset || 0) + 1;
+
+      // 기준일 (2026-08-30 기준 오프셋 계산)
+      const baseDate = new Date(2026, 7, 30 + this.state.simDayOffset);
+      const month = String(baseDate.getMonth() + 1).padStart(2, '0');
+      const day = String(baseDate.getDate()).padStart(2, '0');
+      const newDateStr = `${month}/${day}`;
+
+      // 가장 오래된 날 제거
+      history.shift();
+
+      // 확실히 눈에 띄는 다양한 소모량 패턴 생성 (32% ~ 82% 사이 다이나믹 변동)
+      // 대청소/간이청소 등 현실적 변동을 주어 차트 모양이 눈에 확 띄게 바뀜!
+      const patternPool = [35, 42, 68, 75, 48, 82, 38, 59, 70, 44, 78, 52, 63, 33];
+      const randomUsage = patternPool[Math.floor(Math.random() * patternPool.length)] + (Math.floor(Math.random() * 7) - 3);
+      const clampedUsage = Math.max(25, Math.min(90, randomUsage));
+      const randomArea = Math.round(clampedUsage * 0.88);
+      const randomDuration = Math.round(clampedUsage * 0.8);
+
+      // 13개 남은 항목들의 상대 라벨 갱신
+      history.forEach((item, idx) => {
+        const daysAgo = 14 - idx - 1;
+        if (daysAgo === 1) {
+          item.day = '어제';
+        } else {
+          item.day = `${daysAgo}일 전`;
+        }
+      });
+
+      const newRecord = {
+        day: '오늘',
+        date: newDateStr,
+        usedPercent: clampedUsage,
+        cleanArea: randomArea,
+        cleanDuration: randomDuration
+      };
+
+      history.push(newRecord);
+
+      // EWMA 및 JIT 스케줄 재연산
+      if (this.state.schedule.time) {
+        jitEngine.applySchedule(this.state.schedule.time, this.state.schedule.repeatDaily);
+      }
+
+      // 상단 날짜 텍스트 갱신
+      const dateTextEl = document.getElementById('currentSimDateText');
+      if (dateTextEl) {
+        dateTextEl.textContent = `기준일: ${newDateStr} (오늘)`;
+      }
+
+      this.notify('history14Days');
+      analyticsChart.refresh();
+      return newRecord;
+    },
+
+    // [초기화 (Reset)] 시뮬레이션 전체 리셋 메서드
+    resetAll() {
+      this.state.history14Days = JSON.parse(JSON.stringify(initial14DaysData));
+      this.state.simDayOffset = 0;
+      this.state.battery.current = 42;
+      this.state.battery.minDefenseLimit = 30;
+      this.state.battery.chargeMode = 'standby';
+      this.state.battery.isCharging = false;
+      this.state.immediateCharge.isActive = false;
+      this.state.airPurifier.isOn = true;
+      this.state.airPurifier.speedLevel = 2;
+      this.state.schedule.time = '14:00';
+
+      this.setBatteryCurrent(42);
+
+      if (this.state.schedule.time) {
+        jitEngine.applySchedule(this.state.schedule.time, this.state.schedule.repeatDaily);
+      }
+
+      const dateTextEl = document.getElementById('currentSimDateText');
+      if (dateTextEl) {
+        dateTextEl.textContent = `기준일: 08/30 (오늘)`;
+      }
+
+      this.notify('history14Days');
+      analyticsChart.refresh();
     }
   };
 
@@ -144,8 +240,14 @@
     calculate14DaysAverage() {
       const history = store.state.history14Days;
       if (!history || history.length === 0) return 52;
-      const total = history.reduce((sum, item) => sum + item.usedPercent, 0);
-      return Math.round(total / history.length);
+      
+      // EWMA (alpha = 0.3) 알고리즘 적용
+      const alpha = 0.3;
+      let ewma = history[0].usedPercent;
+      for (let i = 1; i < history.length; i++) {
+        ewma = alpha * history[i].usedPercent + (1 - alpha) * ewma;
+      }
+      return Math.round(ewma);
     },
 
     calculateJitTarget() {
@@ -201,12 +303,12 @@
     },
 
     checkBatteryDefenseStatus(batteryPercent) {
-      const minLimit = store.state.battery.minDefenseLimit;
+      const minLimit = store.state.battery.minDefenseLimit; // 30%
       const isUnderLimit = batteryPercent <= minLimit;
       return {
         isDanger: isUnderLimit,
         minLimit: minLimit,
-        stateLabel: isUnderLimit ? '최소 25% 방어 로직 작동' : '최소 25% 잔량 방어 정상'
+        stateLabel: isUnderLimit ? '최소 30% 방어 로직 작동' : '최소 30% 잔량 방어 정상'
       };
     },
 
@@ -225,7 +327,7 @@
             store.notify('battery');
           }
         } 
-        // 2. 25% 방어 시스템
+        // 2. 30% 방어 시스템
         else if (state.battery.current < state.battery.minDefenseLimit) {
           store.setBatteryCurrent(state.battery.current + 0.5);
         }
@@ -254,112 +356,94 @@
   };
 
   // ==========================================
-  // 3. CHART.JS ANALYTICS WIDGET
+  // 3. REALTIME INTERACTIVE GLASS-CHART ENGINE
+  // (새로고침 없이 버튼 클릭 즉시 100% 실시간 렌더링 보장)
   // ==========================================
-  let chartInstance = null;
-
   const analyticsChart = {
-    init(canvasId = 'usageChartCanvas') {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas) return;
+    init(containerId = 'usageChartWrapper') {
+      this.refresh(containerId);
+    },
 
-      const ctx = canvas.getContext('2d');
+    refresh(containerId = 'usageChartWrapper') {
+      const container = document.getElementById('usageChartWrapper');
+      if (!container) return;
+
       const history = store.state.history14Days;
       const avg = jitEngine.calculate14DaysAverage();
 
-      const labels = history.map(item => item.date);
-      const dataValues = history.map(item => item.usedPercent);
+      let barsHtml = '';
+      history.forEach((item, idx) => {
+        const isToday = idx === history.length - 1;
+        const barHeight = Math.max(8, Math.min(100, item.usedPercent));
+        
+        const barColorClass = isToday
+          ? 'bg-gradient-to-t from-emerald-500/40 via-emerald-400/80 to-emerald-300 border border-emerald-300 shadow-lg shadow-emerald-500/30'
+          : 'bg-gradient-to-t from-sky-500/20 via-sky-400/60 to-sky-300/90 border border-sky-400/40 hover:from-sky-500/40 hover:to-sky-200';
 
-      const gradient = ctx.createLinearGradient(0, 0, 0, 240);
-      gradient.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
-      gradient.addColorStop(1, 'rgba(14, 165, 233, 0.2)');
+        const labelColorClass = isToday ? 'text-emerald-300 font-bold' : 'text-slate-400';
 
-      const averageLinePlugin = {
-        id: 'averageLine',
-        afterDatasetsDraw(chart) {
-          const { ctx, chartArea: { left, right }, scales: { y } } = chart;
-          const yPos = y.getPixelForValue(avg);
+        barsHtml += `
+          <div class="flex-1 h-full flex flex-col justify-end items-center group relative cursor-pointer px-0.5 sm:px-1">
+            <!-- Tooltip on Hover -->
+            <div class="absolute bottom-[calc(${barHeight}%+12px)] z-30 opacity-0 group-hover:opacity-100 transition-all pointer-events-none bg-slate-900/95 border border-slate-700 text-white text-[11px] rounded-xl p-2.5 shadow-2xl backdrop-blur-md min-w-[130px] -translate-x-1/2 left-1/2 whitespace-nowrap">
+              <div class="font-bold text-sky-300 pb-1 mb-1 border-b border-slate-800">${item.date} (${item.day})</div>
+              <div class="text-slate-300">⚡ 소모량: <strong class="text-white">${item.usedPercent}%</strong></div>
+              <div class="text-slate-400 text-[10px]">🧹 면적: ${item.cleanArea}㎡ • ⏱️ ${item.cleanDuration}분</div>
+            </div>
 
-          ctx.save();
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 4]);
-          
-          ctx.beginPath();
-          ctx.moveTo(left, yPos);
-          ctx.lineTo(right, yPos);
-          ctx.stroke();
+            <!-- Value Badge above bar for today -->
+            ${isToday ? `<span class="text-[10px] font-mono font-bold text-emerald-400 mb-1 animate-bounce">${item.usedPercent}%</span>` : ''}
 
-          ctx.fillStyle = '#fbbf24';
-          ctx.font = 'bold 11px Pretendard, sans-serif';
-          ctx.textAlign = 'right';
-          ctx.fillText(`EWMA 분석 기준: ${avg}%`, right - 8, yPos - 6);
-          ctx.restore();
-        }
-      };
+            <!-- Bar Pillar -->
+            <div 
+              style="height: ${barHeight}%;" 
+              class="w-full max-w-[28px] rounded-t-md transition-all duration-300 ease-out ${barColorClass}"
+            ></div>
 
-      if (chartInstance) {
-        chartInstance.destroy();
-      }
-
-      chartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: labels,
-          datasets: [{
-            label: '배터리 소모량 (%)',
-            data: dataValues,
-            backgroundColor: gradient,
-            hoverBackgroundColor: 'rgba(52, 211, 153, 0.9)',
-            borderColor: 'rgba(56, 189, 248, 0.6)',
-            borderWidth: 1,
-            borderRadius: 8,
-            borderSkipped: false,
-            barPercentage: 0.65
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          layout: { padding: { top: 18, bottom: 5, left: 0, right: 0 } },
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: 'rgba(15, 23, 42, 0.95)',
-              titleColor: '#e2e8f0',
-              bodyColor: '#94a3b8',
-              padding: 12,
-              cornerRadius: 10,
-              displayColors: false,
-              callbacks: {
-                title: (items) => `${history[items[0].dataIndex].date} (${history[items[0].dataIndex].day})`,
-                label: (context) => {
-                  const item = history[context.dataIndex];
-                  return [
-                    `⚡ 배터리 소모량: ${item.usedPercent}%`,
-                    `🧹 청소 면적: ${item.cleanArea} ㎡`,
-                    `⏱️ 청소 시간: ${item.cleanDuration}분`
-                  ];
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: { color: '#64748b', font: { size: 11 } }
-            },
-            y: {
-              min: 0,
-              max: 100,
-              ticks: { stepSize: 25, color: '#64748b', callback: (v) => `${v}%` },
-              grid: { color: 'rgba(255, 255, 255, 0.05)' }
-            }
-          }
-        },
-        plugins: [averageLinePlugin]
+            <!-- X-Axis Label -->
+            <div class="mt-2 text-center">
+              <span class="block text-[10px] font-mono leading-none ${labelColorClass}">${item.date}</span>
+              <span class="block text-[9px] text-slate-500 scale-90 leading-tight mt-0.5">${item.day}</span>
+            </div>
+          </div>
+        `;
       });
+
+      container.innerHTML = `
+        <!-- Y-Axis Grid Lines & Labels -->
+        <div class="absolute inset-x-0 inset-y-0 flex flex-col justify-between pointer-events-none pb-8">
+          <div class="w-full border-b border-white/5 flex items-center justify-between text-[10px] text-slate-600">
+            <span>100%</span>
+          </div>
+          <div class="w-full border-b border-white/5 flex items-center justify-between text-[10px] text-slate-600">
+            <span>75%</span>
+          </div>
+          <div class="w-full border-b border-white/5 flex items-center justify-between text-[10px] text-slate-600">
+            <span>50%</span>
+          </div>
+          <div class="w-full border-b border-white/5 flex items-center justify-between text-[10px] text-slate-600">
+            <span>25%</span>
+          </div>
+          <div class="w-full border-b border-white/10 flex items-center justify-between text-[10px] text-slate-600">
+            <span>0%</span>
+          </div>
+        </div>
+
+        <!-- EWMA Target Guideline (Amber Dashed) -->
+        <div 
+          style="bottom: calc(${Math.max(5, Math.min(95, avg))}% + 28px);"
+          class="absolute inset-x-0 z-20 border-b-2 border-dashed border-amber-400/90 pointer-events-none transition-all duration-500 flex items-center justify-end pr-2"
+        >
+          <span class="text-[10px] font-bold text-amber-300 bg-slate-950/90 px-2 py-0.5 rounded border border-amber-500/40 shadow-md">
+            EWMA 분석 기준: ${avg}%
+          </span>
+        </div>
+
+        <!-- 14 Bars Flex Layout -->
+        <div class="relative z-10 w-full h-[calc(100%-28px)] flex items-end justify-between gap-0.5 sm:gap-1.5 pt-6">
+          ${barsHtml}
+        </div>
+      `;
 
       this.updateSummaryStats(avg);
     },
@@ -370,7 +454,7 @@
       const lifeExtEl = document.getElementById('statBatteryLifeExtension');
 
       if (avgEl) avgEl.textContent = `${avg}%`;
-      if (targetEl) targetEl.textContent = `${avg + 10}%`;
+      if (targetEl) targetEl.textContent = `${Math.min(100, avg + 10)}%`;
       if (lifeExtEl) lifeExtEl.textContent = `+38% (약 1.8년 연장)`;
     }
   };
@@ -486,7 +570,65 @@
         });
       }
 
-      // 4. 배터리 슬라이더 시뮬레이터
+      // 4. 하단 시뮬레이션 제어 바 (하루 넘기기, 날짜 클릭, 충전, 방전, 초기화, 슬라이더)
+      const simDayPlusBtn = document.getElementById('simDayPlusBtn');
+      if (simDayPlusBtn) {
+        simDayPlusBtn.addEventListener('click', () => this.triggerDayPlus());
+      }
+
+      // 차트 상단 날짜 뱃지 클릭 시에도 하루씩 증가!
+      const statSimDateBadge = document.getElementById('statSimDateBadge');
+      if (statSimDateBadge) {
+        statSimDateBadge.addEventListener('click', () => this.triggerDayPlus());
+      }
+
+      const simChargeBtn = document.getElementById('simChargeBtn');
+      if (simChargeBtn) {
+        simChargeBtn.addEventListener('click', () => {
+          const nextVal = Math.min(100, store.state.battery.current + 10);
+          store.setBatteryCurrent(nextVal);
+          this.showToast(
+            '⚡ 배터리 충전 (+10%)',
+            `배터리가 ${nextVal}%로 증가했습니다.`,
+            'info'
+          );
+        });
+      }
+
+      const simDischargeBtn = document.getElementById('simDischargeBtn');
+      if (simDischargeBtn) {
+        simDischargeBtn.addEventListener('click', () => {
+          const nextVal = Math.max(5, store.state.battery.current - 10);
+          store.setBatteryCurrent(nextVal);
+          if (nextVal <= 30) {
+            this.showToast(
+              '⚠️ 30% 이하 방전 감지!',
+              `현재 배터리 ${nextVal}%. 과방전 방지를 위해 최소 30% 방어 로직이 발동되었습니다.`,
+              'danger'
+            );
+          } else {
+            this.showToast(
+              '🔋 배터리 방전 (-10%)',
+              `청소 가동으로 배터리가 ${nextVal}%로 감소했습니다.`,
+              'warning'
+            );
+          }
+        });
+      }
+
+      // 초기화 버튼 리스너
+      const simResetBtn = document.getElementById('simResetBtn');
+      if (simResetBtn) {
+        simResetBtn.addEventListener('click', () => {
+          store.resetAll();
+          this.showToast(
+            '🔄 시뮬레이션 초기화 완료',
+            '14일 소비 데이터, 날짜, 배터리 상태가 초기 기본값으로 복원되었습니다.',
+            'neutral'
+          );
+        });
+      }
+
       const testBatterySlider = document.getElementById('testBatterySlider');
       const testBatteryValue = document.getElementById('testBatteryValue');
       if (testBatterySlider) {
@@ -539,6 +681,10 @@
       this.renderSchedule(state.schedule, state.battery);
       this.renderAirPurifier(state.airPurifier);
       this.renderHeaderStatus(state);
+
+      if (changedKey === 'history14Days' || changedKey === 'schedule' || !changedKey) {
+        analyticsChart.refresh();
+      }
     },
 
     renderBattery(battery, immediateCharge) {
@@ -568,7 +714,7 @@
         if (gaugeGlowContainer) gaugeGlowContainer.className = 'relative flex items-center justify-center glow-battery-danger';
         if (defenseBadge) {
           defenseBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse';
-          defenseBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>⚠️ 최소 25% 방어 발동 (비상 충전 대기)</span>`;
+          defenseBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>⚠️ 최소 30% 방어 발동 (비상 충전 대기)</span>`;
         }
       } else if (isImmediate) {
         if (circle) circle.setAttribute('stroke', '#f59e0b');
@@ -582,7 +728,7 @@
         if (gaugeGlowContainer) gaugeGlowContainer.className = 'relative flex items-center justify-center glow-battery-healthy';
         if (defenseBadge) {
           defenseBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-          defenseBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>🛡️ 최소 25% 잔량 방어 로직 정상</span>`;
+          defenseBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>🛡️ 최소 30% 잔량 방어 로직 정상</span>`;
         }
       }
 
@@ -720,8 +866,68 @@
         toast.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => toast.remove(), 300);
       }, 4500);
+    },
+
+    isSimulating: false,
+    triggerDayPlus() {
+      if (this.isSimulating) return;
+      this.isSimulating = true;
+      setTimeout(() => { this.isSimulating = false; }, 250);
+
+      const record = store.simulateDayPassed();
+      if (record) {
+        this.showToast(
+          '📅 하루 경과 시뮬레이션 완료',
+          `새로운 청소 데이터(소모량 ${record.usedPercent}%, 면적 ${record.cleanArea}㎡)가 그래프에 반영되고 EWMA가 갱신되었습니다.`,
+          'success'
+        );
+      }
+    },
+
+    triggerCharge() {
+      const nextVal = Math.min(100, store.state.battery.current + 10);
+      store.setBatteryCurrent(nextVal);
+      this.showToast(
+        '⚡ 배터리 충전 (+10%)',
+        `배터리가 ${nextVal}%로 증가했습니다.`,
+        'info'
+      );
+    },
+
+    triggerDischarge() {
+      const nextVal = Math.max(5, store.state.battery.current - 10);
+      store.setBatteryCurrent(nextVal);
+      if (nextVal <= 30) {
+        this.showToast(
+          '⚠️ 30% 이하 방전 감지!',
+          `현재 배터리 ${nextVal}%. 과방전 방지를 위해 최소 30% 방어 로직이 발동되었습니다.`,
+          'danger'
+        );
+      } else {
+        this.showToast(
+          '🔋 배터리 방전 (-10%)',
+          `청소 가동으로 배터리가 ${nextVal}%로 감소했습니다.`,
+          'warning'
+        );
+      }
+    },
+
+    triggerReset() {
+      store.resetAll();
+      this.showToast(
+        '🔄 시뮬레이션 초기화 완료',
+        '14일 소비 데이터, 날짜, 배터리 상태가 초기 기본값으로 복원되었습니다.',
+        'neutral'
+      );
     }
   };
+
+  // Expose global triggers for 100% fail-safe direct button clicks
+  window.smartDock = { store, jitEngine, analyticsChart, app };
+  window.triggerDayPlus = () => app.triggerDayPlus();
+  window.triggerCharge = () => app.triggerCharge();
+  window.triggerDischarge = () => app.triggerDischarge();
+  window.triggerReset = () => app.triggerReset();
 
   // Run on DOM ready
   if (document.readyState === 'loading') {

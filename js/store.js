@@ -33,7 +33,7 @@ export const store = {
     // 배터리 상태
     battery: {
       current: 42,         // 현재 배터리 잔량 (%)
-      minDefenseLimit: 25, // 최소 25% 잔량 방어 로직 기준치
+      minDefenseLimit: 30, // 최소 30% 잔량 방어 로직 기준치
       isCharging: false,
       chargeMode: 'standby', // 'standby' | 'jit_charging' | 'immediate_charging' | 'defending'
       estimatedTimeRemaining: 85, // 예상 사용 가능 시간 (분)

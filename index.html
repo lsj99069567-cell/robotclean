@@ -152,14 +152,14 @@
               </div>
             </div>
 
-            <!-- 25% Minimum Defense Status Badge (Core Logic 1) -->
+            <!-- 30% Minimum Defense Status Badge (Core Logic 1) -->
             <div class="mt-5 text-center">
               <div id="batteryDefenseBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>🛡️ 최소 25% 잔량 방어 로직 정상</span>
+                <span>🛡️ 최소 30% 잔량 방어 로직 정상</span>
               </div>
               <p class="text-[11px] text-slate-500 mt-1.5">
-                배터리 과방전 수명 저하 방지를 위해 평상시 <strong class="text-slate-400">최소 25% 잔량</strong>을 자동 사수합니다.
+                배터리 과방전 수명 저하 방지를 위해 평상시 <strong class="text-slate-400">최소 30% 잔량</strong>을 자동 사수합니다.
               </p>
             </div>
           </div>
@@ -462,7 +462,19 @@
           </div>
 
           <!-- Summary Metric Badges -->
-          <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <!-- Clickable Interactive Date Badge -->
+            <button
+              type="button"
+              id="statSimDateBadge"
+              class="px-3 py-1.5 rounded-xl bg-sky-950/80 hover:bg-sky-900 border border-sky-500/40 text-sky-300 font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-md shadow-sky-950/40 cursor-pointer"
+              title="클릭하면 하루가 경과(Day+1)하며 새 청소 데이터가 반영됩니다!"
+            >
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span id="currentSimDateText">기준일: 08/30 (오늘)</span>
+              <span class="text-[10px] bg-sky-500/20 text-sky-200 px-1.5 py-0.5 rounded font-mono">+1일 👆</span>
+            </button>
+
             <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>
               <span class="text-slate-400">EWMA 기준 소모:</span>
@@ -480,9 +492,9 @@
           </div>
         </div>
 
-        <!-- Chart Container -->
-        <div class="relative w-full h-72 sm:h-80 mt-4">
-          <canvas id="usageChartCanvas"></canvas>
+        <!-- Chart Container (Ultra Fast Realtime Interactive Glass-Chart) -->
+        <div id="usageChartWrapper" class="relative w-full h-72 sm:h-80 mt-4 flex flex-col justify-between select-none">
+          <!-- Realtime rendered by app.js -->
         </div>
 
         <!-- Chart Legend / Tip -->
@@ -503,23 +515,85 @@
       </div>
 
       <!-- Quick Interactive Simulation Toolbar (Testing & Demo) -->
-      <div class="glass-panel-subtle rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-        <div class="flex items-center gap-2 text-slate-400">
-          <i data-lucide="sliders" class="w-4 h-4 text-sky-400"></i>
-          <span class="font-bold text-slate-200">실시간 배터리 방어 테스트 시뮬레이터:</span>
-          <span>슬라이더를 움직여 25% 이하 경고 및 방어 로직을 즉시 시험해 보세요.</span>
+      <div class="glass-panel rounded-2xl p-5 border border-slate-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 text-xs shadow-xl">
+        
+        <!-- Left: Info -->
+        <div class="flex items-center gap-3 text-slate-400">
+          <div class="p-2 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+            <i data-lucide="play-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-bold text-slate-200 block text-sm">실시간 시스템 시뮬레이션 제어</span>
+            <span class="text-[11px] text-slate-400">날짜를 클릭하거나 버튼을 눌러 하루 넘기기(EWMA 패턴 재학습), 충·방전, 초기화를 즉시 시험합니다.</span>
+          </div>
         </div>
-        <div class="flex items-center gap-3 w-full sm:w-auto">
-          <input
-            type="range"
-            id="testBatterySlider"
-            min="5"
-            max="100"
-            value="42"
-            class="w-full sm:w-48 accent-sky-400 cursor-pointer"
-          />
-          <span id="testBatteryValue" class="font-mono font-bold text-sm text-sky-400 min-w-[3rem] text-right">42%</span>
+
+        <!-- Right: Action Buttons & Slider Group -->
+        <div class="flex flex-wrap items-center gap-3">
+          
+          <!-- Simulation Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Day+1 Button -->
+            <button
+              type="button"
+              id="simDayPlusBtn"
+              class="px-3.5 py-2 rounded-xl font-bold bg-sky-500/20 hover:bg-sky-500/30 active:scale-95 text-sky-300 border border-sky-500/40 hover:border-sky-300 transition-all flex items-center gap-1.5 shadow-md shadow-sky-950/40 cursor-pointer"
+              title="하루 경과 시뮬레이션: 새로운 청소 이력을 기록하고 그래프에 반영합니다"
+            >
+              <i data-lucide="calendar-plus" class="w-4 h-4 text-sky-400"></i>
+              <span>하루 넘기기 (Day+1)</span>
+            </button>
+
+            <!-- Charge (+10%) Button -->
+            <button
+              type="button"
+              id="simChargeBtn"
+              class="px-3.5 py-2 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+              title="배터리 10% 충전"
+            >
+              <i data-lucide="zap" class="w-4 h-4 text-emerald-400"></i>
+              <span>충전 (+10%)</span>
+            </button>
+
+            <!-- Discharge (-10%) Button -->
+            <button
+              type="button"
+              id="simDischargeBtn"
+              class="px-3.5 py-2 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 active:scale-95 text-rose-300 border border-rose-500/30 hover:border-rose-400 transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+              title="배터리 10% 방전 (30% 이하 방어 로직 시험)"
+            >
+              <i data-lucide="battery-low" class="w-4 h-4 text-rose-400"></i>
+              <span>방전 (-10%)</span>
+            </button>
+
+            <!-- Reset Button -->
+            <button
+              type="button"
+              id="simResetBtn"
+              class="px-3 py-2 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+              title="초기 14일 데이터 및 배터리 상태로 초기화"
+            >
+              <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-400"></i>
+              <span>초기화</span>
+            </button>
+          </div>
+
+          <!-- Fine Tuning Slider -->
+          <div class="flex items-center gap-2.5 pl-2 border-l border-slate-800">
+            <span class="text-slate-500 text-[11px] whitespace-nowrap">정밀 조절:</span>
+            <input
+              type="range"
+              id="testBatterySlider"
+              min="5"
+              max="100"
+              value="42"
+              class="w-24 sm:w-32 accent-sky-400 cursor-pointer"
+            />
+            <span id="testBatteryValue" class="font-mono font-bold text-sm text-sky-400 min-w-[2.5rem] text-right">42%</span>
+          </div>
+
         </div>
+
       </div>
 
     </main>

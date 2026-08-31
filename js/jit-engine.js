@@ -104,17 +104,17 @@ export const jitEngine = {
   },
 
   /**
-   * 25% 배터리 방어 로직 검사
-   * 배터리가 25% 미만으로 떨어졌을 때 스마트 도크 방어 모드 발동
+   * 30% 배터리 방어 로직 검사
+   * 배터리가 30% 미만으로 떨어졌을 때 스마트 도크 방어 모드 발동
    */
   checkBatteryDefenseStatus(batteryPercent) {
-    const minLimit = store.state.battery.minDefenseLimit; // 25%
+    const minLimit = store.state.battery.minDefenseLimit; // 30%
     const isUnderLimit = batteryPercent <= minLimit;
     
     return {
       isDanger: isUnderLimit,
       minLimit: minLimit,
-      stateLabel: isUnderLimit ? '최소 25% 방어 로직 작동' : '최소 25% 잔량 방어 정상',
+      stateLabel: isUnderLimit ? '최소 30% 방어 로직 작동' : '최소 30% 잔량 방어 정상',
       colorScheme: isUnderLimit ? 'danger' : (batteryPercent >= 60 ? 'optimal' : 'normal')
     };
   },
